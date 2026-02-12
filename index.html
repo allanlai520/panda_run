@@ -1,0 +1,1738 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>熊貓跑酷 (Panda Run)</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: #E8F5E9; /* 淡綠色背景 */
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            user-select: none; /* 防止連點選取文字 */
+            touch-action: none; /* 禁止預設的瀏覽器觸控行為 (如捲動) */
+        }
+        
+        #game-container {
+            position: relative;
+            display: none; /* 預設隱藏 */
+        }
+
+        canvas {
+            border: 4px solid #333;
+            border-radius: 8px;
+            background: linear-gradient(to bottom, #FFF9C4, #E1F5FE); /* 淡黃色到淡藍色漸層 */
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+            display: block;
+        }
+
+        /* --- 通用卡片樣式 --- */
+        .card-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(232, 245, 233, 1);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .card-box {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            text-align: center;
+            border: 4px solid #81C784;
+            max-width: 400px;
+            width: 90%;
+        }
+
+        .card-box h1 {
+            margin-top: 0;
+            color: #2E7D32;
+        }
+        
+        .card-box h2 {
+            color: #388E3C;
+            margin-bottom: 15px;
+        }
+
+        /* --- 裝置選擇畫面 --- */
+        #device-selection-screen {
+            z-index: 200; /* 最上層 */
+            background: #E0F2F1;
+        }
+
+        .device-card {
+            background: white;
+            padding: 20px;
+            margin: 10px;
+            border-radius: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            text-align: center;
+            width: 240px;
+            cursor: pointer;
+            border: 4px solid transparent;
+            transition: transform 0.2s, border-color 0.2s;
+            display: inline-block;
+        }
+
+        .device-card:hover {
+            transform: translateY(-5px);
+            border-color: #4DB6AC;
+        }
+
+        .device-icon {
+            font-size: 50px;
+            margin-bottom: 10px;
+        }
+
+        /* --- 登入畫面樣式 --- */
+        #login-screen {
+            display: none; /* 初始隱藏 */
+        }
+
+        #username-input {
+            padding: 10px;
+            font-size: 16px;
+            width: 80%;
+            margin: 15px 0;
+            border: 2px solid #ccc;
+            border-radius: 5px;
+        }
+
+        /* --- 規則說明畫面 --- */
+        #rules-screen {
+            display: none; /* 初始隱藏 */
+            z-index: 150;
+        }
+
+        .rules-list {
+            text-align: left;
+            margin: 20px 0;
+            background: #F1F8E9;
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 15px;
+            line-height: 1.6;
+        }
+        
+        .rules-list li {
+            margin-bottom: 8px;
+        }
+
+        .key-icon {
+            background: #333;
+            color: #fff;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+
+        /* --- 按鈕樣式 --- */
+        .primary-btn {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 20px;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: transform 0.1s;
+            font-weight: bold;
+            box-shadow: 0 4px #2E7D32;
+        }
+
+        .primary-btn:hover {
+            background: #43A047;
+            transform: scale(1.05);
+        }
+        
+        .primary-btn:active {
+            transform: translateY(4px);
+            box-shadow: none;
+        }
+
+        /* --- 倒數計時遮罩 --- */
+        #countdown-overlay {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.3);
+            z-index: 300;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none; /* 讓點擊穿透 */
+        }
+
+        #countdown-text {
+            font-size: 120px;
+            font-weight: bold;
+            color: #FFD700;
+            text-shadow: 4px 4px 0 #333, -2px -2px 0 #333;
+            animation: popIn 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) infinite;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            50% { transform: scale(1.2); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* 查看帳號按鈕 */
+        #btn-view-accounts {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: #546E7A;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 3px #37474F;
+            font-size: 14px;
+        }
+
+        /* 帳號管理視窗 */
+        #account-manager-modal {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            border: 4px solid #333;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            text-align: center;
+            z-index: 110;
+            width: 320px;
+            max-height: 70vh;
+            overflow-y: auto;
+        }
+
+        .account-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #f1f8e9;
+            border: 1px solid #c5e1a5;
+            padding: 10px;
+            margin: 8px 0;
+            border-radius: 8px;
+        }
+
+        .account-name {
+            font-weight: bold;
+            color: #33691E;
+            flex-grow: 1;
+            text-align: left;
+            margin-right: 10px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .btn-use-acc { background: #4CAF50; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-weight: bold; margin-left: 5px;}
+        .btn-del-acc { background: #F44336; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-weight: bold; margin-left: 5px;}
+        .close-btn { margin-top: 15px; background: #F44336; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-weight: bold; width: 100%; }
+
+        /* 規則說明 - 頂部中間 */
+        #instructions {
+            position: fixed;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%); 
+            background: rgba(255, 255, 255, 0.9);
+            padding: 8px 20px;
+            border-radius: 20px;
+            text-align: center;
+            pointer-events: none;
+            color: #333;
+            font-size: 14px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            z-index: 10;
+            border: 2px solid #81C784;
+            display: flex;
+            gap: 15px;
+        }
+
+        /* UI 配置 */
+        #top-left-ui { position: fixed; top: 20px; left: 20px; display: flex; align-items: center; z-index: 10; }
+        .highscore-display { background: rgba(255, 255, 255, 0.9); padding: 8px 15px; border-radius: 15px; font-weight: bold; color: #E65100; border: 2px solid #FFCC80; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        
+        #top-right-ui { position: fixed; top: 20px; right: 20px; display: flex; gap: 10px; align-items: center; z-index: 10; }
+        #user-info-display { font-size: 14px; color: #555; font-weight: bold; margin-right: 10px; background: rgba(255,255,255,0.8); padding: 5px 10px; border-radius: 15px; }
+        .coin-display { background: rgba(255, 215, 0, 0.9); padding: 5px 10px; border-radius: 20px; font-weight: bold; color: #333; border: 2px solid #DAA520; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        
+        .ui-btn { background: #FF9800; color: white; border: 2px solid #F57C00; padding: 5px 15px; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 14px; box-shadow: 0 4px #E65100; transition: transform 0.1s; }
+        .ui-btn:active { transform: translateY(4px); box-shadow: 0 0 #E65100; }
+        .btn-pause { background: #2196F3; border-color: #1976D2; box-shadow: 0 4px #0D47A1; }
+        .btn-pause:active { box-shadow: 0 0 #0D47A1; }
+        .btn-sound { background: #9C27B0; border-color: #7B1FA2; box-shadow: 0 4px #4A148C; }
+        .btn-sound:active { box-shadow: 0 0 #4A148C; }
+
+        /* 左下角道具 */
+        #item-slot { position: fixed; bottom: 20px; left: 20px; background: rgba(255, 255, 255, 0.9); border: 4px solid #5D4037; border-radius: 10px; width: 70px; height: 70px; display: flex; flex-direction: column; justify-content: center; align-items: center; cursor: pointer; box-shadow: 0 5px 15px rgba(0,0,0,0.3); transition: transform 0.1s; z-index: 10; }
+        #item-slot:active { transform: scale(0.95); }
+        #item-icon { font-size: 30px; }
+        #item-count { position: absolute; top: -10px; right: -10px; background: #ff0000; color: white; border-radius: 50%; width: 24px; height: 24px; display: flex; justify-content: center; align-items: center; font-weight: bold; font-size: 14px; border: 2px solid white; }
+        #item-key-hint { font-size: 10px; color: #555; margin-top: 2px; font-weight: bold; }
+
+        /* 右下角系統按鈕 */
+        #bottom-right-ui { position: fixed; bottom: 20px; right: 20px; display: flex; flex-direction: column; gap: 10px; z-index: 10; align-items: flex-end; }
+        .system-btn { background: #546E7A; color: white; border: none; padding: 8px 15px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: bold; box-shadow: 0 3px #37474F; transition: transform 0.1s; width: 140px; text-align: center; }
+        .system-btn:active { transform: translateY(3px); box-shadow: 0 0 #37474F; }
+        .btn-delete { background: #D32F2F; box-shadow: 0 3px #B71C1C; }
+        .btn-delete:active { box-shadow: 0 0 #B71C1C; }
+
+        /* 商店視窗 */
+        #shop-modal { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 20px; border-radius: 15px; border: 4px solid #333; box-shadow: 0 10px 30px rgba(0,0,0,0.5); text-align: center; z-index: 20; min-width: 340px; }
+        #shop-modal h2 { margin-top: 0; color: #333; }
+        .shop-item { background: #f9f9f9; border: 1px solid #ddd; padding: 10px; margin: 10px 0; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+        .action-btn { background: #4CAF50; color: white; border: none; padding: 8px 12px; border-radius: 5px; cursor: pointer; font-weight: bold; white-space: nowrap; }
+        .action-btn:disabled { background: #ccc; cursor: not-allowed; }
+
+        /* 彈窗與遮罩 */
+        #confirm-modal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 30px; border-radius: 15px; border: 4px solid #D32F2F; box-shadow: 0 10px 50px rgba(0,0,0,0.5); text-align: center; z-index: 200; min-width: 300px; }
+        #confirm-modal p { font-size: 18px; font-weight: bold; color: #333; margin-bottom: 25px; }
+        #confirm-modal .btn-group { display: flex; justify-content: space-around; }
+        #confirm-modal button { padding: 10px 25px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 16px; }
+        #confirm-modal .btn-yes { background: #F44336; color: white; }
+        #confirm-modal .btn-no { background: #9E9E9E; color: white; }
+
+        #pause-modal { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(255,255,255,0.95); padding: 40px; border-radius: 20px; border: 4px solid #2196F3; text-align: center; z-index: 50; box-shadow: 0 10px 40px rgba(0,0,0,0.3); }
+        #pause-modal h1 { color: #1565C0; margin: 0 0 20px 0; font-size: 32px; }
+
+        #overlay { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 15; border-radius: 8px; }
+    </style>
+<script type="text/javascript" nonce="83bf8118a91341239bf725e447f" src="//local.adguard.org?ts=1770863651353&amp;type=content-script&amp;dmn=mail-attachment.googleusercontent.com&amp;url=https%3A%2F%2Fmail-attachment.googleusercontent.com%2Fattachment%2Fu%2F0%2F%3Fui%3D2%26ik%3Dac1e714427%26attid%3D0.2%26permmsgid%3Dmsg-f%3A1856886097103629542%26th%3D19c4fc112e392ce6%26view%3Datt%26disp%3Dsafe%26realattid%3Df_mliuyttd1%26zw%26saddbat%3DANGjdJ8PZcUGyGITOmiDBNXSuhr_iHIpY00D2zNO5QyFfm9mMOcQ2cfhLrqMlUo8VIE7oqzOXPjvY_zDrWfWz681uTLcikmuw96Dkj4nymgO-4HCQvNOT7SYRHeHnbPUpeoOLlgiCkpDXViT3oiRjbzRbJeo2NHkysFpl5Dqt0lJXCkW-N7VcnMxHOOzFyrsNGxNC74muWDHIq9odZer1YbKYzgoklnKTDLAx9RNEI5SnfX5WNN95R66gdkOCnJ0DsA8dBmbjtNLRLuFOBKyuYrMx9QEDLY0p-oa4roKws_D72IGAsOz86YfaU1S2SgI1D5XfMhpD-E59YHyRNnKhg5d9AXTBD3B6Fit2SWJwWBuec0FmSiPOZIogNNk4BqWEC9NCnZjdmHG3r0Ciqn8jvOXTA4mG-ImM21A7SgMZhQnJDRtjEouSll8Yqylg89CwR_u85AnaSFqOvKgOny_6_SVLn7F4-a9qi8FDoKlfsNnec-Pr5YPB3fyL8I3I9ocxxU6Z2paL-EeMUaRFQHNytxZyCo303-FinQZuJjSVbb1Osq_9FijDen0aSkylJdZkX3gknupjN7-FQ0PyMBfdRfOR_6ShUkxbyvu3SbweTOCw_LFg_OrhBru5Mh94_OKh__wDNIsDYOmscdIYdG1He3fUkXkrMKXIRwSyhLQ8hAqDVdmNHnJ-iZ7zdyNMixITvRFDkIgGV-ywL60LGuES3t1sDkaDCvcogs-M8po9CflJr1BxYvi3pzasgTS8hEpg_ZZLnrpChLd2lMgGITgdtDuAIrd_rCQ94ONUwBBek7cdS9jHJ3rGthWl6Yw0qzqLfZ3ugyuDUGWR6mUtIoLBE7FQJcqU251ry6h5q6IYqjyjH7lbgPxT3AMmKKb2KyRCcr1Sjhh2pfrImL9V0FyONg4k0f_KyfZks6FK6PxUNDne0iboM-VdLZMzIOaoobbBTp6lw59IZwir97R6BGrM0MeeLbRlATeRSW6VnMKXAggWGlgDIFgXJKELRON9Vm1-jPP5Dlr9pK_bUjjmdwA&amp;app=chrome.exe&amp;css=3&amp;js=1&amp;rel=1&amp;rji=1&amp;sbe=1"></script><script type="text/javascript" nonce="83bf8118a91341239bf725e447f" src="//local.adguard.org?ts=1770863651353&amp;name=AdGuard%20Extra&amp;name=AdGuard%20Popup%20Blocker&amp;type=user-script"></script></head>
+<body>
+
+    <!-- 1. 裝置選擇畫面 -->
+    <div id="device-selection-screen" class="card-container">
+        <h1 style="color: #00695C; margin-bottom: 30px; font-size: 2em;">🎮 請選擇遊玩裝置</h1>
+        <div>
+            <div class="device-card" onclick="selectDevice('keyboard')">
+                <div class="device-icon">💻</div>
+                <h2>電腦 / 筆電</h2>
+                <p>鍵盤操作</p>
+            </div>
+            <div class="device-card" onclick="selectDevice('touch')">
+                <div class="device-icon">📱</div>
+                <h2>平板 / 手機</h2>
+                <p>觸控滑動</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. 登入畫面 -->
+    <div id="login-screen" class="card-container">
+        <button id="btn-view-accounts" onclick="toggleAccountManager()">👥 查看帳號</button>
+        
+        <div class="card-box">
+            <h1>🐼 熊貓跑酷</h1>
+            <p>請輸入名字以開始遊戲</p>
+            <input type="text" id="username-input" placeholder="你的名字" maxlength="10">
+            <br>
+            <button class="primary-btn" onclick="login()">登入</button>
+            <p style="font-size: 12px; color: #666; margin-top: 15px;">(系統將自動讀取或建立存檔)</p>
+        </div>
+
+        <!-- 帳號管理視窗 -->
+        <div id="account-manager-modal">
+            <h2>📜 帳號列表</h2>
+            <div id="account-list-container">
+                <!-- JS 動態生成 -->
+            </div>
+            <button class="close-btn" onclick="toggleAccountManager()">關閉</button>
+        </div>
+    </div>
+
+    <!-- 3. 規則說明畫面 (新增) -->
+    <div id="rules-screen" class="card-container">
+        <div class="card-box" style="max-width: 500px;">
+            <h1>📖 遊戲規則</h1>
+            <div id="rules-content" class="rules-list">
+                <!-- JS 動態填入 -->
+            </div>
+            <button class="primary-btn" onclick="startGameSequence()">準備好了！</button>
+        </div>
+    </div>
+
+    <!-- 自訂確認視窗 -->
+    <div id="confirm-modal">
+        <p id="confirm-message">確定嗎？</p>
+        <div class="btn-group">
+            <button class="btn-yes" onclick="handleConfirm(true)">確定</button>
+            <button class="btn-no" onclick="handleConfirm(false)">取消</button>
+        </div>
+    </div>
+
+    <!-- 遊戲 UI (預設隱藏) -->
+    <div id="game-ui" style="display: none;">
+        
+        <!-- 倒數遮罩 -->
+        <div id="countdown-overlay">
+            <div id="countdown-text">3</div>
+        </div>
+
+        <!-- 規則 (頂部中間) -->
+        <div id="instructions">
+            <!-- JS 動態填入 -->
+        </div>
+
+        <!-- 左上角 UI (最高紀錄) -->
+        <div id="top-left-ui">
+            <div class="highscore-display">🏆 最高紀錄: <span id="highscore-count">0</span></div>
+        </div>
+
+        <!-- 右上角 UI (金幣、商店、暫停、聲音) -->
+        <div id="top-right-ui">
+            <div id="user-info-display">👤 訪客</div>
+            <div class="coin-display">💰 <span id="coin-count">0</span></div>
+            <button id="btn-sound" class="ui-btn btn-sound" onclick="toggleMute()">🔊</button>
+            <button class="ui-btn btn-pause" onclick="togglePause()">⏸️ 暫停</button>
+            <button class="ui-btn" onclick="toggleShop()">🛒 商店 (P)</button>
+        </div>
+
+        <!-- 左下角 UI (道具欄) -->
+        <div id="item-slot" onclick="useItem()">
+            <div id="item-count">0</div>
+            <div id="item-icon">🎋</div>
+            <div id="item-key-hint">按 Z 使用</div>
+        </div>
+
+        <!-- 右下角 UI (系統按鈕) -->
+        <div id="bottom-right-ui">
+            <button class="system-btn" onclick="goHome()">🏠 回首頁 (保留)</button>
+            <button class="system-btn" onclick="switchAccount()">🔄 換帳號 (保留)</button>
+            <button class="system-btn btn-delete" onclick="logoutAndDelete()">🚪 登出 (不保留)</button>
+        </div>
+
+        <div id="game-container">
+            <!-- 商店視窗 -->
+            <div id="overlay"></div>
+            
+            <!-- 暫停視窗 -->
+            <div id="pause-modal">
+                <h1>☕ 休息一下</h1>
+                <button class="primary-btn" onclick="togglePause()">繼續遊戲</button>
+            </div>
+
+            <div id="shop-modal">
+                <h2>🏪 熊貓雜貨店</h2>
+                <p>持有金幣: 💰 <span id="shop-coin-count">0</span> | 分數: <span id="shop-score-count">0</span></p>
+                <hr>
+                
+                <div class="shop-item">
+                    <span>❤️ 恢復藥水 (補1血)</span>
+                    <button class="action-btn" id="btn-buy-potion" onclick="buyPotion()">購買 ($5)</button>
+                </div>
+
+                <div class="shop-item">
+                    <span>💖 擴充血量上限 (空心)</span>
+                    <button class="action-btn" id="btn-buy-maxhp" onclick="buyMaxHp()">購買 ($5)</button>
+                </div>
+                
+                <div class="shop-item">
+                    <span>🎋 無敵竹子 (存入道具欄)</span>
+                    <button class="action-btn" id="btn-buy-bamboo" onclick="buyBamboo()">購買 ($5)</button>
+                </div>
+
+                <div class="shop-item">
+                    <span>💊 起死回生藥水 (自動復活)</span>
+                    <button class="action-btn" id="btn-buy-revival" onclick="buyRevival()">購買 ($5)</button>
+                </div>
+
+                <div class="shop-item">
+                    <span>💰 積分換金幣 (80分=1幣)</span>
+                    <button class="action-btn" id="btn-convert" onclick="convertScore()">兌換</button>
+                </div>
+
+                <button class="close-btn" onclick="toggleShop()">繼續遊戲</button>
+            </div>
+
+            <canvas id="gameCanvas" width="800" height="400"></canvas>
+        </div>
+    </div>
+
+<script>
+/**
+ * 🎵 音效與音樂管理系統 (Web Audio API)
+ */
+const AudioContext = window.AudioContext || window.webkitAudioContext;
+let audioCtx;
+let isMuted = false;
+let nextNoteTime = 0;
+let bgmTimer = null;
+let currentNoteIndex = 0;
+
+// 俏皮的 8-bit 旋律 (C大調)
+// 音符頻率與長度
+const melody = [
+    { freq: 523.25, dur: 0.2 }, { freq: 659.25, dur: 0.2 }, // C E
+    { freq: 783.99, dur: 0.2 }, { freq: 523.25, dur: 0.2 }, // G C
+    { freq: 880.00, dur: 0.2 }, { freq: 783.99, dur: 0.4 }, // A G
+    { freq: 698.46, dur: 0.2 }, { freq: 659.25, dur: 0.2 }, // F E
+    { freq: 587.33, dur: 0.2 }, { freq: 523.25, dur: 0.4 }  // D C
+];
+
+function initAudio() {
+    if (!audioCtx) {
+        audioCtx = new AudioContext();
+    }
+    if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+    }
+}
+
+function toggleMute() {
+    isMuted = !isMuted;
+    const btn = document.getElementById('btn-sound');
+    btn.innerText = isMuted ? '🔇' : '🔊';
+    // 立即停止 BGM 如果靜音
+    if (isMuted && bgmTimer) {
+        clearTimeout(bgmTimer);
+        bgmTimer = null;
+    } else if (!isMuted && !isPaused && !isGameOver) {
+        playBGM();
+    }
+}
+
+// 播放單個音符 (BGM用)
+function playNote(freq, duration, time) {
+    if (isMuted || isPaused || isGameOver) return;
+    
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    
+    osc.type = 'triangle'; // 三角波聽起來比較像 8-bit 遊戲機
+    osc.frequency.value = freq;
+    
+    gain.gain.setValueAtTime(0.1, time); // 音量小一點當背景
+    gain.gain.exponentialRampToValueAtTime(0.01, time + duration - 0.05);
+    
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    
+    osc.start(time);
+    osc.stop(time + duration);
+}
+
+// BGM 循環邏輯
+function playBGM() {
+    if (isMuted || isPaused || isGameOver) return;
+    
+    // 排程下一個音符
+    let currentTime = audioCtx.currentTime;
+    if (nextNoteTime < currentTime) nextNoteTime = currentTime;
+    
+    const note = melody[currentNoteIndex];
+    playNote(note.freq, note.dur, nextNoteTime);
+    
+    nextNoteTime += note.dur;
+    currentNoteIndex = (currentNoteIndex + 1) % melody.length;
+    
+    // 設置下一次呼叫
+    bgmTimer = setTimeout(playBGM, (note.dur * 1000) - 20); // 稍微提早一點點以保持節奏
+}
+
+// 音效播放器
+function playSound(type) {
+    if (isMuted || !audioCtx) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    const now = audioCtx.currentTime;
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    if (type === 'jump') {
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(150, now);
+        osc.frequency.exponentialRampToValueAtTime(600, now + 0.1);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+        osc.start(now);
+        osc.stop(now + 0.1);
+    } 
+    else if (type === 'hit') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(100, now);
+        osc.frequency.linearRampToValueAtTime(50, now + 0.3);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.linearRampToValueAtTime(0.01, now + 0.3);
+        osc.start(now);
+        osc.stop(now + 0.3);
+    }
+    else if (type === 'coin') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1200, now);
+        osc.frequency.setValueAtTime(1600, now + 0.1);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.linearRampToValueAtTime(0.01, now + 0.2);
+        osc.start(now);
+        osc.stop(now + 0.2);
+    }
+    else if (type === 'shield') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(200, now);
+        osc.frequency.linearRampToValueAtTime(400, now + 0.2);
+        osc.frequency.linearRampToValueAtTime(200, now + 0.4);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.linearRampToValueAtTime(0.01, now + 0.4);
+        osc.start(now);
+        osc.stop(now + 0.4);
+    }
+    else if (type === 'revival') {
+        // 復活音效 (上行琶音)
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(261.63, now); // C4
+        osc.frequency.linearRampToValueAtTime(329.63, now + 0.1); // E4
+        osc.frequency.linearRampToValueAtTime(392.00, now + 0.2); // G4
+        osc.frequency.linearRampToValueAtTime(523.25, now + 0.3); // C5
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.linearRampToValueAtTime(0.01, now + 0.6);
+        osc.start(now);
+        osc.stop(now + 0.6);
+    }
+    else if (type === 'start') {
+        // 倒數音效
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(440, now);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.linearRampToValueAtTime(0.01, now + 0.1);
+        osc.start(now);
+        osc.stop(now + 0.1);
+    }
+    else if (type === 'go') {
+        // GO音效
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(880, now);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.linearRampToValueAtTime(0.01, now + 0.4);
+        osc.start(now);
+        osc.stop(now + 0.4);
+    }
+}
+
+/**
+ * 全域變數與輔助功能
+ */
+let confirmCallback = null;
+let controlMode = 'keyboard'; // 'keyboard' 或 'touch'
+
+function showConfirm(message, callback) {
+    document.getElementById('confirm-message').innerText = message;
+    document.getElementById('confirm-modal').style.display = 'block';
+    document.getElementById('overlay').style.display = 'block'; 
+    confirmCallback = callback;
+}
+
+function handleConfirm(result) {
+    document.getElementById('confirm-modal').style.display = 'none';
+    if (!isPaused) {
+        document.getElementById('overlay').style.display = 'none';
+    }
+    if (result && confirmCallback) {
+        confirmCallback();
+    }
+    confirmCallback = null;
+}
+
+// 選擇裝置模式
+function selectDevice(mode) {
+    controlMode = mode;
+    document.getElementById('device-selection-screen').style.display = 'none';
+    document.getElementById('login-screen').style.display = 'flex';
+}
+
+/**
+ * 帳號與存檔系統
+ */
+let currentUser = null;
+const DB_NAME = 'pandaRunUsers_v2'; 
+
+function getUsers() {
+    const users = localStorage.getItem(DB_NAME);
+    return users ? JSON.parse(users) : {};
+}
+
+function saveUsers(users) {
+    localStorage.setItem(DB_NAME, JSON.stringify(users));
+}
+
+// --- 帳號管理功能 ---
+function toggleAccountManager() {
+    const modal = document.getElementById('account-manager-modal');
+    if (modal.style.display === 'block') {
+        modal.style.display = 'none';
+    } else {
+        renderAccountList();
+        modal.style.display = 'block';
+    }
+}
+
+function renderAccountList() {
+    const users = getUsers();
+    const container = document.getElementById('account-list-container');
+    container.innerHTML = '';
+    
+    const userNames = Object.keys(users);
+    
+    if (userNames.length === 0) {
+        container.innerHTML = '<p style="color:#666;">目前沒有任何帳號。</p>';
+        return;
+    }
+
+    userNames.forEach(name => {
+        const item = document.createElement('div');
+        item.className = 'account-item';
+        const info = users[name];
+        
+        item.innerHTML = `
+            <div class="account-name">👤 ${name} <span style="font-size:12px; color:#666; font-weight:normal;">(最高分: ${Math.floor(info.highScore||0)})</span></div>
+            <div class="account-actions">
+                <button class="btn-use-acc" onclick="loginAs('${name}')">使用</button>
+                <button class="btn-del-acc" onclick="tryDeleteAccount('${name}')">刪除</button>
+            </div>
+        `;
+        container.appendChild(item);
+    });
+}
+
+function loginAs(name) {
+    document.getElementById('username-input').value = name;
+    login(); 
+    toggleAccountManager(); 
+}
+
+function tryDeleteAccount(name) {
+    showConfirm(`⚠️ 確定要永久刪除 "${name}" 的所有紀錄嗎？`, () => {
+        const users = getUsers();
+        delete users[name];
+        saveUsers(users);
+        renderAccountList(); 
+    });
+}
+// ------------------
+
+function login() {
+    const input = document.getElementById('username-input');
+    const name = input.value.trim();
+
+    if (!name) {
+        alert("請輸入名字！");
+        return;
+    }
+
+    currentUser = name;
+    
+    const users = getUsers();
+    let userData = users[name];
+
+    if (!userData) {
+        userData = {
+            coins: 0,
+            maxHp: 3,
+            bambooInventory: 0,
+            revivalPotionInventory: 0,
+            highScore: 0
+        };
+        users[name] = userData;
+        saveUsers(users);
+    }
+
+    coins = userData.coins;
+    document.getElementById('highscore-count').innerText = Math.floor(userData.highScore || 0);
+    document.getElementById('user-info-display').innerText = `👤 ${name}`;
+
+    // 初始化音樂系統 (必須在使用者互動後)
+    initAudio();
+
+    // 更新規則內容
+    showRules();
+
+    // 流程：登入畫面 -> 規則畫面
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('rules-screen').style.display = 'flex';
+}
+
+function showRules() {
+    const rulesContent = document.getElementById('rules-content');
+    const instructionsDiv = document.getElementById('instructions');
+    const itemKeyHint = document.getElementById('item-key-hint');
+
+    let controlRules = "";
+    
+    if (controlMode === 'keyboard') {
+        controlRules = `
+            <li><b>🏃 跳躍：</b> 按下 <span class="key-icon">Space</span> 或 <span class="key-icon">↑</span></li>
+            <li><b>🛡️ 蹲下：</b> 按住 <span class="key-icon">↓</span></li>
+            <li><b>🎋 道具：</b> 按 <span class="key-icon">Z</span> 使用無敵竹子</li>
+            <li><b>🛒 商店：</b> 按 <span class="key-icon">P</span> 開啟/暫停</li>
+        `;
+        
+        // 更新遊戲內 UI 提示
+        instructionsDiv.innerHTML = `
+            <span>跳躍: <span class="key">Space</span></span>
+            <span>蹲下: <span class="key">↓</span></span>
+            <span class="warning">注意：小鳥必須蹲下！</span>
+        `;
+        itemKeyHint.innerText = "按 Z 使用";
+
+    } else {
+        controlRules = `
+            <li><b>🏃 跳躍：</b> 手指 <b>往上滑動</b> 👆</li>
+            <li><b>🛡️ 蹲下：</b> 手指 <b>往下滑動</b> 👇 (自動蹲下)</li>
+            <li><b>🎋 道具：</b> 點擊左下角圖示</li>
+            <li><b>🛒 商店：</b> 點擊右上角按鈕</li>
+        `;
+
+        // 更新遊戲內 UI 提示
+        instructionsDiv.innerHTML = `
+            <span>👆 往上滑跳躍</span>
+            <span>👇 往下滑蹲下</span>
+            <span class="warning">注意：小鳥必須蹲下！</span>
+        `;
+        itemKeyHint.innerText = "點擊使用";
+    }
+
+    rulesContent.innerHTML = `
+        <ul>
+            ${controlRules}
+            <li style="margin-top: 15px; border-top: 1px dashed #ccc; padding-top: 10px;"><b>⚠️ 重要規則：</b></li>
+            <li>空中遇見 <b style="color:red;">小鳥</b> 必須 <b>蹲下</b> 躲避，不能跳過！</li>
+            <li>撞到障礙物扣 1 ❤️，歸零結束。</li>
+        </ul>
+    `;
+}
+
+// 開始遊戲流程 (規則 -> 倒數 -> 遊戲)
+function startGameSequence() {
+    initAudio(); // 再次確保 AudioContext 已啟動
+    
+    // 隱藏規則
+    document.getElementById('rules-screen').style.display = 'none';
+    // 顯示遊戲 UI
+    document.getElementById('game-ui').style.display = 'block';
+    document.getElementById('game-container').style.display = 'block';
+    
+    // 初始化畫面，但不開始跑
+    resetGame(false); // false = 不要馬上 animate
+    
+    // 開始倒數
+    startCountdown();
+}
+
+function startCountdown() {
+    const overlay = document.getElementById('countdown-overlay');
+    const text = document.getElementById('countdown-text');
+    overlay.style.display = 'flex';
+    
+    let count = 3;
+    text.innerText = count;
+    playSound('start'); // 播放倒數音效
+    
+    const timer = setInterval(() => {
+        count--;
+        if (count > 0) {
+            text.innerText = count;
+            playSound('start'); // 播放倒數音效
+        } else if (count === 0) {
+            text.innerText = "GO!";
+            text.style.color = "#FFF";
+            playSound('go'); // 播放開始音效
+        } else {
+            clearInterval(timer);
+            overlay.style.display = 'none';
+            // 正式開始遊戲迴圈
+            if (animationId) cancelAnimationFrame(animationId);
+            playBGM(); // 開始播放背景音樂
+            animate();
+        }
+    }, 1000);
+}
+
+function saveCurrentProgress() {
+    if (!currentUser) return false;
+    
+    const users = getUsers();
+    let oldHighScore = users[currentUser].highScore || 0;
+    let currentScore = Math.floor(score);
+    let isNewRecord = currentScore > oldHighScore;
+    let finalHighScore = isNewRecord ? currentScore : oldHighScore;
+
+    users[currentUser] = {
+        coins: coins,
+        maxHp: panda.maxHp,
+        bambooInventory: panda.bambooInventory,
+        revivalPotionInventory: panda.revivalPotionInventory,
+        highScore: finalHighScore
+    };
+    saveUsers(users);
+    
+    document.getElementById('highscore-count').innerText = finalHighScore;
+    
+    return isNewRecord;
+}
+
+// 系統按鈕功能
+function goHome() {
+    saveCurrentProgress();
+    isGameOver = true; 
+    isPaused = true;
+    location.reload(); 
+}
+
+function switchAccount() {
+    saveCurrentProgress();
+    isGameOver = true;
+    isPaused = true;
+    document.getElementById('game-ui').style.display = 'none';
+    // 回到登入畫面前，因為已經選過裝置，直接顯示登入
+    document.getElementById('login-screen').style.display = 'flex';
+    document.getElementById('username-input').value = ""; 
+    currentUser = null;
+    if (animationId) cancelAnimationFrame(animationId);
+    // 停止音樂
+    if(bgmTimer) clearTimeout(bgmTimer);
+}
+
+function logoutAndDelete() {
+    if (!currentUser) return;
+    if (!isPaused) togglePause();
+
+    showConfirm(`⚠️ 警告：這將會永久刪除 "${currentUser}" 的所有紀錄！\n(金幣、最高分、道具都會消失)\n\n確定要刪除嗎？`, () => {
+        const users = getUsers();
+        delete users[currentUser]; 
+        saveUsers(users);
+        
+        isGameOver = true;
+        isPaused = true;
+        document.getElementById('overlay').style.display = 'none';
+        document.getElementById('pause-modal').style.display = 'none';
+        
+        document.getElementById('game-ui').style.display = 'none';
+        document.getElementById('login-screen').style.display = 'flex';
+        document.getElementById('username-input').value = "";
+        currentUser = null;
+        if (animationId) cancelAnimationFrame(animationId);
+        // 停止音樂
+        if(bgmTimer) clearTimeout(bgmTimer);
+    });
+}
+
+
+/**
+ * 遊戲核心邏輯
+ */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// UI 元素
+const coinDisplay = document.getElementById('coin-count');
+const shopCoinDisplay = document.getElementById('shop-coin-count');
+const shopScoreDisplay = document.getElementById('shop-score-count');
+const shopModal = document.getElementById('shop-modal');
+const pauseModal = document.getElementById('pause-modal'); 
+const overlay = document.getElementById('overlay');
+const btnBuyPotion = document.getElementById('btn-buy-potion');
+const btnBuyMaxHp = document.getElementById('btn-buy-maxhp');
+const btnBuyBamboo = document.getElementById('btn-buy-bamboo');
+const btnBuyRevival = document.getElementById('btn-buy-revival');
+const btnConvert = document.getElementById('btn-convert');
+const itemCountDisplay = document.getElementById('item-count');
+
+// 遊戲狀態
+let frames = 0;
+let score = 0;
+let coins = 0; 
+let gameSpeed = 5;
+let isGameOver = false;
+let isPaused = false;
+let obstacles = [];
+let particles = [];
+let feedbackText = ""; 
+let feedbackTimer = 0;
+let animationId; 
+// 難度控制：生成計時器
+let spawnTimer = 0;
+
+// 輸入狀態
+const keys = {
+    jump: false,
+    crouch: false
+};
+// 觸控蹲下計時器
+let touchCrouchTimer = 0; 
+
+// 物理常數
+const GRAVITY = 0.6;
+const JUMP_FORCE = 12;      
+const MIN_JUMP_CUTOFF = 0.5; 
+const GROUND_Y = 350;       
+
+/**
+ * 熊貓主角類別
+ */
+class Panda {
+    constructor() {
+        this.x = 100;
+        this.y = GROUND_Y;
+        this.vy = 0; 
+        this.width = 50;
+        this.height = 75; 
+        this.crouchHeight = 35; 
+        this.isGrounded = true;
+        this.isCrouching = false;
+        
+        this.maxHp = 3; 
+        this.hp = 3;
+        
+        this.shield = 0; 
+        this.bambooInventory = 0; 
+        this.revivalPotionInventory = 0;
+        
+        this.invincibleTimer = 0;
+        this.invincibleDuration = 90; 
+    }
+
+    update() {
+        // 蹲下邏輯 (鍵盤 + 觸控)
+        let isCrouchInput = keys.crouch;
+        if (controlMode === 'touch' && touchCrouchTimer > 0) {
+            isCrouchInput = true;
+            touchCrouchTimer--;
+        }
+
+        if (isCrouchInput && this.isGrounded) {
+            this.isCrouching = true;
+            this.height = this.crouchHeight;
+        } else {
+            this.isCrouching = false;
+            this.height = 75; 
+        }
+
+        if (keys.jump && this.isGrounded) {
+            this.jump();
+        }
+
+        this.y += this.vy;
+
+        if (this.y < GROUND_Y) {
+            this.vy += GRAVITY;
+            this.isGrounded = false;
+        } else {
+            this.vy = 0;
+            this.y = GROUND_Y;
+            this.isGrounded = true;
+        }
+
+        if (this.invincibleTimer > 0) {
+            this.invincibleTimer--;
+        }
+    }
+
+    jump() {
+        this.vy = -JUMP_FORCE;
+        this.isGrounded = false;
+        playSound('jump'); // 播放音效
+        createParticles(this.x + this.width/2, this.y, 5, '#ddd'); 
+    }
+
+    cutJump() {
+        if (this.vy < -5) { 
+            this.vy *= MIN_JUMP_CUTOFF;
+        }
+    }
+
+    hit(reason = "") {
+        if (this.invincibleTimer > 0) return; 
+
+        if (this.shield > 0) {
+            this.shield--; 
+            this.invincibleTimer = this.invincibleDuration; 
+            playSound('shield'); // 播放音效
+            createParticles(this.x + this.width/2, this.y - this.height/2, 20, '#00BFFF');
+            feedbackText = "護盾抵擋！";
+            feedbackTimer = 60;
+            return; 
+        }
+
+        this.hp--;
+        this.invincibleTimer = this.invincibleDuration;
+        playSound('hit'); // 播放音效
+        
+        if (reason) {
+            feedbackText = reason;
+            feedbackTimer = 60; 
+        }
+
+        createParticles(this.x + this.width/2, this.y - this.height/2, 10, '#ff0000');
+        
+        ctx.translate(Math.random()*10 - 5, Math.random()*10 - 5);
+        setTimeout(() => ctx.setTransform(1, 0, 0, 1, 0, 0), 100);
+
+        if (this.hp <= 0) {
+            if (this.revivalPotionInventory > 0) {
+                // 自動復活邏輯
+                this.revivalPotionInventory--;
+                this.hp = 3; // 復活並恢復3血
+                this.invincibleTimer = this.invincibleDuration * 2; // 給予更長的無敵時間
+                playSound('revival'); // 復活音效
+                createParticles(this.x + this.width/2, this.y - this.height/2, 30, '#FFD700'); // 金色粒子
+                feedbackText = "復活！";
+                feedbackTimer = 90;
+                saveCurrentProgress(); // 存檔 (扣除藥水)
+            } else {
+                // 真的死掉了
+                isGameOver = true;
+                // 停止背景音樂
+                if(bgmTimer) clearTimeout(bgmTimer);
+                let isNewRecord = saveCurrentProgress(); 
+                if (isNewRecord) {
+                    coins += 1; 
+                    saveCurrentProgress(); 
+                    playSound('coin'); // 獎勵音效
+                }
+            }
+        }
+    }
+    
+    useBambooItem() {
+        if (this.bambooInventory > 0) {
+            this.bambooInventory--;
+            this.shield += 3; 
+            playSound('shield'); // 播放音效
+            createParticles(this.x + this.width/2, this.y - this.height/2, 20, '#FFD700'); 
+            feedbackText = "無敵竹子啟用！";
+            feedbackTimer = 60;
+            updateItemUI();
+            saveCurrentProgress(); 
+            return true;
+        }
+        return false;
+    }
+
+    draw() {
+        if (this.invincibleTimer > 0 && Math.floor(frames / 10) % 2 === 0) {
+            return; 
+        }
+
+        const centerX = this.x + this.width / 2;
+        const bottomY = this.y;
+        
+        ctx.fillStyle = '#fff'; 
+        ctx.strokeStyle = '#000'; 
+        ctx.lineWidth = 2;
+
+        if (this.shield > 0) {
+            ctx.save();
+            ctx.globalAlpha = 0.3;
+            ctx.fillStyle = '#00BFFF';
+            ctx.beginPath();
+            ctx.arc(centerX, bottomY - this.height/2, 45, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        ctx.beginPath();
+        let bodyRadius = this.isCrouching ? 15 : 25; 
+        let bodyY = bottomY - bodyRadius;
+        if (!this.isCrouching) {
+             ctx.ellipse(centerX, bodyY, 20, 28, 0, 0, Math.PI * 2); 
+        } else {
+             ctx.arc(centerX, bodyY, bodyRadius, 0, Math.PI * 2);
+        }
+        ctx.fillStyle = '#fff'; 
+        ctx.fill();
+        ctx.stroke();
+
+        let headRadius = 18;
+        let headY = bodyY - (this.isCrouching ? bodyRadius + 5 : 35); 
+        if(this.isCrouching) headY += 10; 
+
+        ctx.fillStyle = '#000';
+        ctx.beginPath();
+        ctx.arc(centerX - 15, headY - 12, 6, 0, Math.PI * 2); 
+        ctx.arc(centerX + 15, headY - 12, 6, 0, Math.PI * 2); 
+        ctx.fill();
+
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(centerX, headY, headRadius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#000';
+        ctx.beginPath();
+        ctx.ellipse(centerX - 6, headY - 2, 5, 7, 0, 0, Math.PI*2);
+        ctx.ellipse(centerX + 6, headY - 2, 5, 7, 0, 0, Math.PI*2);
+        ctx.fill();
+        
+        ctx.beginPath();
+        ctx.arc(centerX, headY + 5, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#000';
+        if (this.isCrouching) {
+            ctx.beginPath();
+            ctx.ellipse(centerX - 18, bottomY - 5, 8, 4, 0, 0, Math.PI*2);
+            ctx.ellipse(centerX + 18, bottomY - 5, 8, 4, 0, 0, Math.PI*2);
+            ctx.fill();
+        } else {
+            ctx.beginPath();
+            ctx.ellipse(centerX - 10, bottomY - 5, 8, 6, 0, 0, Math.PI*2);
+            ctx.ellipse(centerX + 10, bottomY - 5, 8, 6, 0, 0, Math.PI*2);
+            ctx.fill();
+            let handY = this.isGrounded ? bodyY - 5 : bodyY - 15;
+            ctx.beginPath();
+            ctx.ellipse(centerX - 22, handY, 6, 8, 0.5, 0, Math.PI*2);
+            ctx.ellipse(centerX + 22, handY, 6, 8, -0.5, 0, Math.PI*2);
+            ctx.fill();
+        }
+    }
+
+    getBounds() {
+        return {
+            x: this.x + 10, 
+            y: this.y - this.height,
+            w: this.width - 20,
+            h: this.height
+        };
+    }
+}
+
+class Obstacle {
+    constructor() {
+        this.x = canvas.width;
+        this.markedForDeletion = false;
+        this.passed = false; 
+        
+        let typeChance = Math.random();
+        if (typeChance > 0.6) {
+            this.type = 'bird';
+            this.y = GROUND_Y - 90; 
+            this.w = 40;
+            this.h = 30;
+        } else {
+            this.type = 'ground';
+            this.y = GROUND_Y;
+            this.w = 30 + Math.random() * 20; 
+            this.h = 30 + Math.random() * 10;
+        }
+    }
+
+    update() {
+        this.x -= gameSpeed;
+        if (this.x + this.w < 0) this.markedForDeletion = true;
+    }
+
+    draw() {
+        if (this.type === 'bird') {
+            ctx.fillStyle = '#E53935';
+            ctx.beginPath();
+            ctx.moveTo(this.x, this.y);
+            ctx.lineTo(this.x + this.w, this.y + this.h/2);
+            ctx.lineTo(this.x, this.y + this.h);
+            ctx.fill();
+            ctx.fillStyle = '#C62828';
+            ctx.beginPath();
+            let wingOffset = Math.sin(frames * 0.2) * 10;
+            ctx.moveTo(this.x + 10, this.y + 10);
+            ctx.lineTo(this.x + 25, this.y - 10 + wingOffset);
+            ctx.lineTo(this.x + 35, this.y + 10);
+            ctx.fill();
+            ctx.fillStyle = 'white';
+            ctx.beginPath();
+            ctx.arc(this.x + 5, this.y + 10, 3, 0, Math.PI*2);
+            ctx.fill();
+        } else {
+            ctx.fillStyle = '#424242';
+            if (this.w > 40) {
+                ctx.beginPath();
+                ctx.arc(this.x + this.w/2, this.y - this.h/2, this.w/2, 0, Math.PI, true);
+                ctx.fill();
+            } else {
+                ctx.beginPath();
+                ctx.moveTo(this.x, this.y);
+                ctx.lineTo(this.x + this.w/2, this.y - this.h);
+                ctx.lineTo(this.x + this.w, this.y);
+                ctx.fill();
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(this.x + 5, this.y);
+                ctx.lineTo(this.x + this.w/2, this.y - this.h + 5);
+                ctx.stroke();
+            }
+        }
+    }
+}
+
+class Particle {
+    constructor(x, y, color) {
+        this.x = x;
+        this.y = y;
+        this.color = color;
+        this.size = Math.random() * 3 + 1;
+        this.speedX = Math.random() * 2 - 1;
+        this.speedY = Math.random() * 2 - 1;
+    }
+    update() {
+        this.x += this.speedX;
+        this.y += this.speedY;
+        this.size -= 0.1;
+    }
+    draw() {
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI*2);
+        ctx.fill();
+    }
+}
+
+function createParticles(x, y, count, color) {
+    for (let i = 0; i < count; i++) {
+        particles.push(new Particle(x, y, color));
+    }
+}
+
+const panda = new Panda();
+
+function handleObstacles() {
+    spawnTimer--;
+    if (spawnTimer <= 0) {
+        obstacles.push(new Obstacle());
+        
+        let difficulty = Math.min(score, 3000) / 3000; 
+        let minFrames = 40; 
+        let maxFrames = 140 - (90 * difficulty); 
+        spawnTimer = minFrames + Math.random() * (maxFrames - minFrames);
+    }
+
+    for (let i = 0; i < obstacles.length; i++) {
+        const o = obstacles[i];
+        o.update();
+        o.draw();
+        
+        const pRect = panda.getBounds();
+        let oX = o.x;
+        let oY = o.type === 'bird' ? o.y : o.y - o.h;
+        let oW = o.w;
+        let oH = o.h;
+
+        let isColliding = (
+            pRect.x < oX + oW &&
+            pRect.x + pRect.w > oX &&
+            pRect.y < oY + oH &&
+            pRect.y + pRect.h > oY
+        );
+
+        if (isColliding) {
+            panda.hit();
+        } 
+        else if (o.type === 'bird' && !o.passed) {
+            if (o.x + o.w < panda.x) {
+                o.passed = true; 
+                if (panda.y < GROUND_Y - 5) {
+                    panda.hit("不可跳躍！"); 
+                }
+            }
+        }
+    }
+    
+    obstacles = obstacles.filter(o => !o.markedForDeletion);
+}
+
+function drawUI() {
+    ctx.fillStyle = '#333';
+    ctx.font = '24px Arial';
+    ctx.textAlign = 'right';
+    ctx.fillText(`Score: ${Math.floor(score)}`, canvas.width - 20, 40);
+
+    ctx.font = '30px Arial';
+    ctx.textAlign = 'left';
+    let hearts = '';
+    let displayMax = Math.max(panda.maxHp, 5);
+    for(let i=0; i<displayMax; i++) {
+        if (i < panda.hp) hearts += '❤️ ';
+        else if (i < panda.maxHp) hearts += '🖤 ';
+    }
+    
+    // 顯示護盾 (無敵竹子)
+    if (panda.shield > 0) {
+        hearts += `  🛡️x${panda.shield}`;
+    }
+    
+    // 顯示復活藥水
+    if (panda.revivalPotionInventory > 0) {
+        hearts += `  💊x${panda.revivalPotionInventory}`;
+    }
+    
+    ctx.fillText(hearts, 20, 40);
+
+    if (feedbackTimer > 0) {
+        ctx.fillStyle = 'red';
+        if (feedbackText.includes("啟用") || feedbackText.includes("護盾") || feedbackText.includes("復活")) ctx.fillStyle = '#007BB5';
+        
+        ctx.font = 'bold 20px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText(feedbackText, panda.x, panda.y - 90); 
+        feedbackTimer--;
+    }
+}
+
+function drawBackground() {
+    ctx.beginPath();
+    ctx.moveTo(0, GROUND_Y);
+    ctx.lineTo(canvas.width, GROUND_Y);
+    ctx.strokeStyle = '#555';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.fillStyle = '#E0E0E0';
+    ctx.fillRect(0, GROUND_Y, canvas.width, canvas.height - GROUND_Y);
+}
+
+function updateItemUI() {
+    itemCountDisplay.innerText = panda.bambooInventory;
+    if (panda.bambooInventory > 0) {
+        document.getElementById('item-slot').style.borderColor = "#FF9800";
+    } else {
+        document.getElementById('item-slot').style.borderColor = "#5D4037";
+    }
+}
+
+function useItem() {
+    if (isGameOver || isPaused) return;
+    panda.useBambooItem();
+}
+
+function resetGame(startAnimate = true) {
+    if (!currentUser) return;
+
+    const users = getUsers();
+    const userData = users[currentUser];
+
+    panda.shield = 0; 
+    panda.y = GROUND_Y;
+    panda.vy = 0;
+    obstacles = [];
+    particles = [];
+    score = 0;
+    gameSpeed = 5;
+    frames = 0;
+    spawnTimer = 0; 
+    isGameOver = false;
+    panda.invincibleTimer = 0;
+    touchCrouchTimer = 0; 
+
+    panda.maxHp = userData.maxHp || 3;
+    panda.hp = panda.maxHp; 
+    panda.bambooInventory = userData.bambooInventory || 0;
+    panda.revivalPotionInventory = userData.revivalPotionInventory || 0;
+    coins = userData.coins || 0;
+    
+    document.getElementById('highscore-count').innerText = userData.highScore || 0;
+
+    updateShopUI(); 
+    updateItemUI();
+    
+    if (startAnimate) {
+        if (animationId) cancelAnimationFrame(animationId);
+        playBGM(); // 確保音樂播放
+        animate();
+    } else {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        drawBackground();
+        panda.draw();
+        drawUI();
+    }
+}
+
+function toggleShop() {
+    if (isGameOver) return; 
+    
+    if (isPaused && document.getElementById('pause-modal').style.display === 'block') {
+         return;
+    }
+
+    isPaused = !isPaused;
+    
+    if (isPaused) {
+        shopModal.style.display = 'block';
+        overlay.style.display = 'block';
+        if(bgmTimer) clearTimeout(bgmTimer); // 暫停音樂
+        updateShopUI();
+    } else {
+        shopModal.style.display = 'none';
+        overlay.style.display = 'none';
+        playBGM(); // 恢復音樂
+        animate(); 
+    }
+}
+
+function togglePause() {
+    if (isGameOver) return;
+    
+    if (isPaused && document.getElementById('shop-modal').style.display === 'block') {
+        return; 
+    }
+
+    isPaused = !isPaused;
+
+    if (isPaused) {
+        pauseModal.style.display = 'block';
+        overlay.style.display = 'block';
+        if(bgmTimer) clearTimeout(bgmTimer); // 暫停音樂
+    } else {
+        pauseModal.style.display = 'none';
+        overlay.style.display = 'none';
+        playBGM(); // 恢復音樂
+        animate();
+    }
+}
+
+function updateShopUI() {
+    coinDisplay.innerText = coins;
+    shopCoinDisplay.innerText = coins;
+    shopScoreDisplay.innerText = Math.floor(score);
+
+    btnBuyPotion.disabled = (coins < 5); 
+    btnBuyMaxHp.disabled = (coins < 5); 
+    btnBuyBamboo.disabled = (coins < 5); 
+    btnBuyRevival.disabled = (coins < 5);
+    btnConvert.disabled = (score < 80); 
+}
+
+function buyPotion() {
+    if (coins >= 5) {
+        if (panda.hp < panda.maxHp) { 
+            coins -= 5;
+            panda.hp++;
+            saveCurrentProgress(); 
+            updateShopUI();
+            drawUI();
+            playSound('coin');
+        }
+    }
+}
+
+function buyMaxHp() {
+    if (coins >= 5) {
+        if (panda.maxHp < 10) { 
+            coins -= 5;
+            panda.maxHp++;
+            saveCurrentProgress(); 
+            updateShopUI();
+            drawUI();
+            playSound('coin');
+        }
+    }
+}
+
+function buyBamboo() {
+    if (coins >= 5) {
+        coins -= 5;
+        panda.bambooInventory++; 
+        saveCurrentProgress(); 
+        updateShopUI();
+        updateItemUI(); 
+        playSound('coin');
+    }
+}
+
+function buyRevival() {
+    if (coins >= 5) {
+        coins -= 5;
+        panda.revivalPotionInventory++; 
+        saveCurrentProgress(); 
+        updateShopUI();
+        drawUI();
+        playSound('coin');
+    }
+}
+
+function convertScore() {
+    if (score >= 80) {
+        score -= 80;
+        coins += 1;
+        saveCurrentProgress(); 
+        updateShopUI();
+        playSound('coin');
+    }
+}
+
+function animate() {
+    if (isPaused) return; 
+
+    if (isGameOver) {
+        ctx.fillStyle = 'rgba(0,0,0,0.7)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        ctx.fillStyle = 'white';
+        ctx.textAlign = 'center';
+        ctx.font = '50px Arial';
+        ctx.fillText('GAME OVER', canvas.width/2, canvas.height/2 - 20);
+        
+        ctx.font = '24px Arial';
+        ctx.fillText(`最終分數: ${Math.floor(score)}`, canvas.width/2, canvas.height/2 + 30);
+        
+        const currentHighScore = parseInt(document.getElementById('highscore-count').innerText);
+        if (Math.floor(score) >= currentHighScore && Math.floor(score) > 0) {
+            ctx.fillStyle = '#FFD700'; 
+            ctx.fillText(`🎉 新紀錄！獲得 1 金幣 🎉`, canvas.width/2, canvas.height/2 + 65);
+        }
+
+        ctx.fillStyle = 'white';
+        ctx.fillText(`持有金幣: ${coins}`, canvas.width/2, canvas.height/2 + 100);
+        
+        let restartText = controlMode === 'touch' ? '點擊螢幕 重新開始' : '按 空白鍵 重新開始';
+        ctx.fillText(restartText, canvas.width/2, canvas.height/2 + 140);
+        return;
+    }
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    drawBackground();
+    
+    for(let i=0; i<particles.length; i++) {
+        particles[i].update();
+        particles[i].draw();
+        if (particles[i].size <= 0.2) particles.splice(i, 1);
+    }
+
+    handleObstacles();
+    
+    panda.update();
+    panda.draw();
+    
+    drawUI();
+    
+    coinDisplay.innerText = coins;
+
+    frames++;
+    score += 0.1; 
+    gameSpeed += 0.0025; 
+
+    animationId = requestAnimationFrame(animate);
+}
+
+// 鍵盤事件
+window.addEventListener('keydown', (e) => {
+    if (!currentUser) {
+        if (e.code === 'Enter') login(); 
+        return;
+    }
+    if (document.getElementById('rules-screen').style.display === 'flex' && e.code === 'Enter') {
+        startGameSequence();
+        return;
+    }
+
+    if (isPaused) return;
+    if (controlMode !== 'keyboard') return; 
+
+    if (e.code === 'Space' || e.code === 'ArrowUp') {
+        if (isGameOver) {
+            startGameSequence(); 
+        } else if (!keys.jump && panda.isGrounded) {
+            keys.jump = true;
+            panda.jump();
+        }
+    }
+    if (e.code === 'ArrowDown') {
+        keys.crouch = true;
+    }
+    if (e.code === 'KeyP') {
+        toggleShop();
+    }
+    if (e.code === 'KeyZ') {
+        useItem();
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    if (isPaused || !currentUser) return;
+    if (controlMode !== 'keyboard') return;
+
+    if (e.code === 'Space' || e.code === 'ArrowUp') {
+        keys.jump = false;
+        panda.cutJump();
+    }
+    if (e.code === 'ArrowDown') {
+        keys.crouch = false;
+    }
+});
+
+// --- 觸控事件監聽 ---
+let touchStartY = 0;
+let touchEndY = 0;
+
+canvas.addEventListener('touchstart', (e) => {
+    if (!currentUser || isPaused || controlMode !== 'touch') return;
+    
+    if (isGameOver) {
+        startGameSequence();
+        return;
+    }
+
+    touchStartY = e.changedTouches[0].screenY;
+}, {passive: false});
+
+canvas.addEventListener('touchmove', (e) => {
+    if (controlMode === 'touch') e.preventDefault(); 
+}, {passive: false});
+
+canvas.addEventListener('touchend', (e) => {
+    if (!currentUser || isPaused || isGameOver || controlMode !== 'touch') return;
+
+    touchEndY = e.changedTouches[0].screenY;
+    handleSwipe();
+}, {passive: false});
+
+function handleSwipe() {
+    let diffY = touchStartY - touchEndY;
+    let threshold = 30; 
+
+    if (diffY > threshold) {
+        if (panda.isGrounded) {
+            keys.jump = true; 
+            panda.jump();
+            setTimeout(() => { keys.jump = false; }, 200); 
+        }
+    } else if (diffY < -threshold) {
+        touchCrouchTimer = 48; 
+    } else {
+        if (Math.abs(diffY) < threshold && panda.isGrounded) {
+            keys.jump = true;
+            panda.jump();
+            setTimeout(() => { keys.jump = false; }, 200);
+        }
+    }
+}
+
+</script>
+</body>
+</html>
